@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A slashing at a zero MIN_SLASHING_PENALTY_QUOTIENT takes nothing from the validator it slashes, and pays it: EthLib's own slash-floor hypothesis is sharp",
+  "research_direction": "Degenerate preset parameters that EthLib's unchecked 64-bit divisions answer silently instead of refusing, and the hypotheses its proofs need because of them",
+  "claim": "Over ethereum/EthLib @ e01e59681bcd8bafc31f57d379922995829e2a2c (no definitions of this work in the statement, standard axioms only), selected theorem Contribution.slashing_at_a_zero_penalty_quotient_takes_nothing. The first penalty of slashValidator is effectiveBalance / MIN_SLASHING_PENALTY_QUOTIENT, an unchecked 64-bit division, and a 64-bit quotient by zero is zero. Three things follow, all proved here. (1) Reachability: at every fork there is a preset whose MIN_SLASHING_PENALTY_QUOTIENT as the fork's parameters give it is zero; the parameters are read field by field from the preset, so zeroing the four fork-indexed fields of mainnet suffices and no fork escapes. (2) At such a preset, every successful slashing lowers no balance at all: for every config, state, slashed index and whistleblower choice, and for every position of the balance list, the balance in the resulting state is at least the balance before. The slashed validator therefore pays exactly nothing, though the slashing succeeds, marks it slashed, delays its withdrawal and adds its whole effective balance to the slashings vector - the state records a debt that was never charged. (3) When the slashed validator is named as its own whistleblower and the share left to the whistleblower is positive, its balance strictly rises: the validator is slashed and paid in the same step. So the hypothesis 0 < MIN_SLASHING_PENALTY_QUOTIENT that EthLib's own fast-confirmation pin-drift floor carries (Consensus/Proofs/ForkChoice/FastConfirmation/PinDriftBound/SlashFloor.lean, epochFloor) is sharp: without it no floor of the form 'a slashed validator pays at least something' can hold, because at zero the balance cannot fall and can rise.",
+  "novelty": "At the pin EthLib divides by the three slashing quotients without checking them, and says nothing about a zero divisor anywhere on the slashing path. What it does do is carry 0 < MIN_SLASHING_PENALTY_QUOTIENT as an explicit hypothesis of its fast-confirmation floor; the library needs the assumption and never says what fails without it. This work answers exactly that, and the answer is stronger than the failure of the floor: the balance of a slashed validator cannot decrease at all, and in the self-whistleblower case it strictly increases, so the direction of the inequality reverses rather than merely weakening. The reachability part matters for the same reason: the fork parameters are a field-by-field selection from the preset, so the zero is not a hypothetical about a malformed structure but a preset a YAML file can set, and nothing on the pinned reading path refuses it. The three parts are proved as one statement over the pinned definitions, with the whole run of a slashing (exit, mark, slashings write, penalty, proposer payment, whistleblower payment, Gloas payment cancellation) accounted for, not only the arithmetic of the quotient: the penalty step is shown to be a write of the same balance, and the two payment steps to be monotone, so nothing in the chain can take the balance down. Upstream EthLib has since the pin routed all three slashing quotients through divChecked (commit 7bb8cdf3, 'fix(consensus)!: check the divisors of a slashing'), whose message describes the same zero-quotient behaviour and the self-proposer case; that commit lands after the pin, carries Python tests and no theorem, and this record claims only the machine-checked statement about the pinned artifact, with the upstream fix cited as independent corroboration rather than as priority.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/dev/specs/phase0/beacon-chain.md#slash_validator",
+      "relationship": "The specification's slash_validator divides the effective balance by MIN_SLASHING_PENALTY_QUOTIENT in Python, where a zero divisor raises and the slashing fails. The gap proved here is between that failure and EthLib's 64-bit quotient by zero; the specification text is not reproved."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ e01e59681bcd8bafc31f57d379922995829e2a2c: Consensus/Mutators.lean",
+      "relationship": "Defines slashValidator, with the unchecked division effectiveBalance / (parameters preset fork).MIN_SLASHING_PENALTY_QUOTIENT, and increaseBalance and decreaseBalance. The definitions are the subject of the claim and are untouched."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ e01e59681bcd8bafc31f57d379922995829e2a2c: Consensus/Proofs/Mutators.lean",
+      "relationship": "Reused, not reproved: slashValidator_ok and SlashValidatorRun give every step of a successful slashing with its own equation, balances_result carries the result's balances through the Gloas payment cancellation, increaseBalance_eq_ok_iff and decreaseBalance_eq_ok_iff give the written balance, and balances_initiateValidatorExit and setValidator_ok give the two steps that keep every balance. The library states no balance law for a slashing at a zero quotient."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ e01e59681bcd8bafc31f57d379922995829e2a2c: Consensus/Proofs/ForkChoice/FastConfirmation/PinDriftBound/SlashFloor.lean",
+      "relationship": "epochFloor carries the hypothesis 0 < (parameters preset fork).MIN_SLASHING_PENALTY_QUOTIENT.toNat for its balance floor. This work proves that hypothesis sharp and is not used by it, nor does it use any part of the floor."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ e01e59681bcd8bafc31f57d379922995829e2a2c: Consensus/Preset.lean",
+      "relationship": "parameters selects MIN_SLASHING_PENALTY_QUOTIENT per fork from four preset fields; the reachability part is proved from that selection. Preset.mainnet supplies the other fields of the witness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1749",
+      "relationship": "Credited on this track: the complete normal form of processProposerSlashing, with the exact slashValidator successor and its twelve staged errors. It classifies what a slashing computes when it succeeds, over the quotients as the preset gives them; it states no balance inequality, no zero-divisor case and nothing about a hypothesis of the floor. This work proves none of its clauses and is not a case of it: a normal form at a general preset does not say which way a balance moves when a divisor is zero."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4055",
+      "relationship": "Credited on this track: the exact frontier of the whistleblower proposer share, the Altair eighth below 2^61 with overflow above and the pre-Altair quotient share (PR 3795 is the same family). Those results are about the reward arithmetic at a nonzero quotient and are reused here only as the library defines them; the penalty quotient, the balance direction and the reachability of a zero are outside them."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1591",
+      "relationship": "Credited on this track: computeMinEpochsForBlockRequests exact, with division by zero only at both quotients zero (PR 832 does the same for computeConsolidationEpochAndUpdateChurn). The same shape of result - what an unchecked 64-bit division does at a zero divisor - on two other functions, neither of which touches a balance, a slashing or a stated hypothesis of a safety floor. They establish the shape is of interest on this track; no clause of theirs is used."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/consensus-specs",
+        "title": "Ethereum consensus specifications, phase 0 beacon chain",
+        "authors": [
+          "Ethereum consensus-specs contributors"
+        ],
+        "relationship": "Specification of slash_validator and the slashing quotients.",
+        "priority_evidence": "The specification predates this work; only the machine-checked theorem and its proof are claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library of definitions and reused lemmas.",
+        "priority_evidence": "The definitions and every reused lemma are credited to the EthLib contributors."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/commit/7bb8cdf3",
+        "title": "fix(consensus)!: check the divisors of a slashing (EthLib #7109)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Upstream fix, landed after the pin, which routes the three slashing quotients through divChecked and whose message describes the same zero-quotient behaviour.",
+        "priority_evidence": "Disclosed as independent corroboration and as the source that drew attention to the division; the fix carries tests and no theorem, and no priority is claimed over it."
+      }
+    ],
+    "discovery_basis": "Compared the pinned EthLib tree with the current upstream head (572 commits ahead) and read every commit whose subject names a fix, to find behaviour that the pin still has. The slashing-divisor fix named a zero quotient; the pinned Consensus/Mutators.lean confirmed the division is unchecked, and a grep for MIN_SLASHING_PENALTY_QUOTIENT across the pinned proofs found EthLib's own floor carrying 0 < quotient as a hypothesis, which turned the defect into the sharpness of a stated hypothesis. Searched this track's pull requests, merged and closed alike, for divChecked, MIN_SLASHING, slashValidator, whistleblower, quotient and division by zero: the credited work nearby is the normal form of processProposerSlashing, the proposer-share frontiers, and zero-divisor results on two other functions, none of which states a balance direction for a slashing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/slashing-zero-penalty-quotient-takes-nothing.json",
+    "reproduce": "Run pnp check research/submissions/slashing-zero-penalty-quotient-takes-nothing.json --lean against the pinned v7 image."
+  },
+  "dependencies": [],
+  "limitations": "The claim is about the pinned artifact. Upstream has fixed this after the pin, so nothing here is a defect of current EthLib. Part (3) is conditional on the run of the slashing having a positive remainder for the whistleblower after the proposer's share, and on the caller naming the slashed validator as the whistleblower; the case where the slashed validator is the proposer of the slot rather than the named whistleblower is not formalized, nor is any numeric value of the gain. Part (2) is an inequality on every balance, not an identity: it does not say by how much a balance rises, and it does not claim that any balance does rise. Nothing is claimed about the other two quotients of a slashing (WHISTLEBLOWER_REWARD_QUOTIENT and the pre-Altair PROPOSER_REWARD_QUOTIENT) or about the epoch-reward divisors, which upstream fixed in a separate commit. Nothing is claimed about whether a client or a configuration file in practice offers a preset with a zero quotient, only that the pinned parameters carry one through and that the pinned slashing accepts it. The slashings vector, the slashed flag and the withdrawable epoch are stated to be written as usual only in prose here; the theorem speaks of balances.",
+  "attribution": {
+    "wallet": "0x278A3c5bBe08A2b1CBd37dF53Ad2EF7CbE2D1203",
+    "contributions": "DaveDave-infosec with an AI research agent (Claude Code) found the statement and wrote and kernel-checked this proof. Definitions and every imported lemma are by the ethereum/EthLib contributors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
