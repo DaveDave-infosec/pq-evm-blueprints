@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The mainnet ML-DSA J2 comparison units never revert on any call data: always a 32-byte return, for exactly 3,996 gas (ML-DSA-44) and 6,359 (ML-DSA-87)",
+  "research_direction": "EVM bytecode refinement: running deployed mainnet verifier units' real runtime bytes in EthLib's interpreter for their exact halt and exact gas",
+  "claim": "Over ethereum/EthLib @ ffee2219818fbdc0d74e95989ac0fa97f3c796eb (no definitions of this work in the statement, standard axioms only), selected theorem Contribution.mldsaJ2Checks_mainnet_units_exact, executing the assembled runtime bytes of units/MLDSA44J2Checks.hex (784 bytes) and units/MLDSA87J2Checks.hex (1100 bytes) from nconsigny/evm-pq-verifiers in EthLib.Execution.Evm. Each code is written out as NatCode.ofNat applied to its deployed bytes as one big-endian numeral. For both units, for every message, every transaction state, every substate, every return data and every gas of at least that unit's cost, the frame started at pc 0 with an empty stack and empty memory always halts by RETURNING 32 bytes, never by reverting and never exceptionally, having spent EXACTLY that cost, with the state and the substate unchanged: 3996 gas for ML-DSA-44 and 6359 for ML-DSA-87. There is no hypothesis on the call data at all, not even a bound on its size: neither unit has a length guard, and their CALLDATACOPYs are at fixed offsets and of fixed lengths, so they pad with zero bytes past the end of any call data. Both results are also lifted through Spec.runFrame to runFrame, the frame loop the interpreter actually runs, for every bound on message gas and every message runner. For ML-DSA-44 the gas splits as 2565 for three copies that fill a memory of exactly 18400 bytes, 1421 for the body and 10 for the return. For ML-DSA-87 it splits as 4331 for three copies that fill 27968 bytes, 86 for a fourth copy that refills the scratch area in place, 13 for the single read that passes the copied region and grows memory to 28000 bytes, 1919 for the body and 10 for the return.",
+  "novelty": "The Mainnet Spotlight asks for kernel-verified Lean theorems over the actual assembled .hex runtime bytecode executed in EthLib.Execution.Evm. Nothing in the pinned EthLib tree embeds the bytes of any contract from evm-pq-verifiers. What makes these units worth a total characterization is that neither holds a JUMP, a JUMPI or a JUMPDEST: each is straight-line, so each has exactly one path, its cost cannot depend on its input, and one theorem settles every call data at once rather than one branch of many. That also makes the result unconditional: no length guard means no size hypothesis, so for these units there is no malformed input, only inputs. The two units are deliberately in ONE submission as routine specializations of a single method, not split across PRs. They are not the same theorem twice: the ML-DSA-87 unit has a fourth CALLDATACOPY mid-body that rewrites its scratch area, and one read that passes what the copies wrote and grows memory by a word, neither of which the ML-DSA-44 unit has, and every constant differs. As far as the pinned tree and the track's open and merged work show, no result yet covers either unit.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib pq @ ffee2219818fbdc0d74e95989ac0fa97f3c796eb: Execution/Proofs/Evm/Logic/",
+      "relationship": "The program logic this work uses, credited to the EthLib contributors. At, Triple.seq, Spec.runFrame, the per-opcode rules and the evm_step tactic family are all theirs; this work supplies the code numerals, the memory bounds, the abstract-accumulator chunk lemmas and the compositions."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ ffee2219818fbdc0d74e95989ac0fa97f3c796eb: Execution/Proofs/Evm/Eip7997Factory.lean",
+      "relationship": "EthLib's own worked example of the same method, on an EIP-7997 factory. It is private to its module, so it is a template read rather than imported."
+    },
+    {
+      "reference": "nconsigny/evm-pq-verifiers: units/MLDSA44J2Checks and units/MLDSA87J2Checks (.eas and .hex)",
+      "relationship": "The subjects. Each .eas comment says the output is one word, zero if nothing differs. Neither states anything about the cost, the halt or the memory, which is what this work proves. The ML-DSA-87 header describes three input regions, while the bytecode in fact performs four copies."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PRs #6946 and #6948 (open)",
+      "relationship": "Concurrent work on the ML-DSA-65 unit of the same family: #6946 on when it ends without error from a gas threshold, #6948 on its returned word being zero exactly when the junctions and c~ match. Because #6946 covers the ML-DSA-65 halt and cost, the ML-DSA-65 unit is deliberately EXCLUDED from this submission so as not to duplicate it. Neither is credited and neither is a dependency."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #172 (closed, 0 points)",
+      "relationship": "A verified proof rejected on merit and novelty as an instantiation of an already-credited result. It is the reason the two units here are grouped in one submission rather than filed as a second PR substituting one parameter set for another."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Inventoried the 82 .hex units by size, ruled out every one already filed on, and counted control-flow opcodes in the smallest remaining candidates. Both J2Checks units have zero JUMP, JUMPI and JUMPDEST, which makes a whole-unit theorem on every input tractable. Disassembling all their opcodes then gave the fixed copies, the ML-DSA-87 unit's extra mid-body copy and its single memory-growing read, and the constant gas of each.",
+    "sources": [
+      {
+        "reference": "https://github.com/nconsigny/evm-pq-verifiers",
+        "title": "evm-pq-verifiers: geas post-quantum signature verifiers deployed on Ethereum mainnet",
+        "authors": [
+          "evm-pq-verifiers contributors"
+        ],
+        "relationship": "Source of the assembled runtime bytes of units/MLDSA44J2Checks.hex and units/MLDSA87J2Checks.hex that the statement executes.",
+        "priority_evidence": "The contracts were deployed before this work; only the machine-checked theorems and their proofs are claimed."
+      },
+      {
+        "reference": "https://ethereum.github.io/yellowpaper/paper.pdf",
+        "title": "Ethereum Yellow Paper, Appendices G and H",
+        "authors": [
+          "Gavin Wood"
+        ],
+        "relationship": "Normative source of the opcode gas schedule and of the memory expansion function that both gas figures follow.",
+        "priority_evidence": "The Yellow Paper predates this work; only the machine-checked theorems and their proofs are claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/ffee2219818fbdc0d74e95989ac0fa97f3c796eb",
+        "title": "ethereum/EthLib pq branch at ffee2219",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library holding the EVM interpreter and the program logic that these theorems are stated and proved in.",
+        "priority_evidence": "The pinned library predates this work; only the machine-checked theorems and their proofs are claimed."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/mldsa-j2checks-mainnet-family-constant-gas.json",
+    "reproduce": "Run pnp check research/submissions/mldsa-j2checks-mainnet-family-constant-gas.json --lean against the pinned v7 image."
+  },
+  "dependencies": [],
+  "limitations": "This is a bytecode-semantics result, not a cryptographic or FIPS conformance one. It fixes each unit's halt, exact gas and memory, and it says the returned word exists; it does NOT prove what that word is, so it makes no claim that the word is zero exactly when the verifier's junctions and challenge agree, and no claim about ML-DSA or FIPS 204. Nothing here says either comparison is sound or complete. The gas figures are for the frame alone and exclude the 21,000-gas transaction cost, call data cost and any caller overhead. The ML-DSA-65 unit of the same family is deliberately not covered, because PR #6946 already claims its halt and cost. The results are about these two units at this one pin; the other 80 units are untouched.",
+  "attribution": {
+    "wallet": "0x278A3c5bBe08A2b1CBd37dF53Ad2EF7CbE2D1203",
+    "contributions": "DaveDave-infosec with an AI research agent (Claude Code) chose the targets, assembled the bytes as numerals, computed the memory bounds and the exact gas of each unit, and wrote and kernel-checked the proofs. The program logic, the per-opcode rules and the evm_step tactics are by the ethereum/EthLib contributors; the bytecode is by the evm-pq-verifiers contributors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
